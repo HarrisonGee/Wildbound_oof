@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#172b35">
+<title>Wildbound — Pocket Creature Adventure</title>
+<style>
+:root{--ink:#172b35;--panel:#f4f0d9;--line:#263b42;--gold:#f6cf65}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d25;color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#app{height:100dvh;max-width:760px;margin:auto;display:flex;flex-direction:column;background:#172b35;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+header{height:42px;flex:none;display:flex;align-items:center;justify-content:space-between;color:#f8f0d0;font-weight:900;letter-spacing:.08em;font-size:14px;padding:0 4px}
+header small{font-size:10px;font-weight:600;letter-spacing:.04em;opacity:.75}
+#screen{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;width:100%;height:100%;max-height:100%;object-fit:contain;image-rendering:pixelated;border:4px solid #0b171d;border-radius:8px;background:#9bd7df}
+#hud{position:absolute;left:8px;right:8px;top:8px;display:flex;justify-content:space-between;pointer-events:none;color:#fff;text-shadow:1px 2px #172b35;font-size:11px;font-weight:800}
+#controls{height:190px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 8px 12px;gap:12px}
+.pad{width:156px;height:156px;position:relative;flex:none}
+.ctrl{position:absolute;border:2px solid #101c22;background:linear-gradient(#526872,#293d46);color:white;font-size:22px;font-weight:900;box-shadow:0 4px 0 #0c171c;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none}
+.ctrl:active,.action:active{transform:translateY(3px);box-shadow:0 1px 0 #0c171c}
+.up{width:50px;height:53px;left:53px;top:0;border-radius:9px 9px 3px 3px}
+.down{width:50px;height:53px;left:53px;bottom:0;border-radius:3px 3px 9px 9px}
+.left{width:53px;height:50px;left:0;top:53px;border-radius:9px 3px 3px 9px}
+.right{width:53px;height:50px;right:0;top:53px;border-radius:3px 9px 9px 3px}
+.center{width:51px;height:51px;left:53px;top:53px;background:#344a53;border:0;box-shadow:none}
+.buttons{display:flex;align-items:center;gap:14px;transform:rotate(-12deg);padding-right:4px}
+.action{width:66px;height:66px;border-radius:50%;border:3px solid #101c22;background:linear-gradient(#e87978,#a93243);color:white;font-size:22px;font-weight:1000;box-shadow:0 5px 0 #0c171c;touch-action:none}
+.action.secondary{width:56px;height:56px;background:linear-gradient(#7d9da0,#405b63);margin-top:42px}
+#hint{position:absolute;bottom:4px;left:0;right:0;text-align:center;color:#e8e4cb;font-size:10px;opacity:.75;pointer-events:none}
+#modal{position:absolute;inset:5%;display:none;align-items:center;justify-content:center;background:#101d25b8;border-radius:12px;padding:12px}
+.card{width:min(100%,440px);max-height:100%;overflow:auto;background:var(--panel);border:4px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 8px 0 #0c171c}
+.card h2{margin:0 0 8px;font-size:20px}.card p{margin:6px 0 12px;line-height:1.35;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.choice{border:2px solid var(--line);border-radius:9px;padding:10px;background:#fff8df;color:var(--ink);font-weight:800;font-size:14px;touch-action:manipulation}
+button.choice:active{background:#f6d878}
+button.choice small{display:block;font-weight:500;margin-top:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row button{flex:1}
+.bar{height:9px;background:#c9c5ad;border:1px solid #34464a;border-radius:8px;overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%;background:#57a66b}
+#log{background:#e4dfc6;border:2px solid #68716a;border-radius:7px;padding:10px;min-height:52px;font-size:14px;margin:8px 0}
+.stats{font-size:12px;color:#405258}
+@media(max-height:650px){#controls{height:145px}.pad{transform:scale(.82);transform-origin:left center}.buttons{transform:scale(.85) rotate(-12deg);transform-origin:right center}header{height:32px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><span>WILDBOUND <small>POCKET CREATURE ADVENTURE</small></span><span id="areaLabel">SUNSPROUT ROUTE</span></header>
+<div id="screen">
+<canvas id="game" width="480" height="320" aria-label="Game world"></canvas>
+<div id="hud"><span id="partyHud">TEAM —</span><span id="itemHud">ORB × 5</span></div>
+<div id="modal"><div class="card" id="card"></div></div>
+<div id="hint">Explore • meet creatures • build your team</div>
+</div>
+<div id="controls">
+<div class="pad">
+<div class="ctrl up" data-dir="up">▲</div><div class="ctrl down" data-dir="down">▼</div>
+<div class="ctrl left" data-dir="left">◀</div><div class="ctrl right" data-dir="right">▶</div>
+<div class="ctrl center"></div>
+</div>
+<div class="buttons"><button class="action secondary" id="bBtn">B</button><button class="action" id="aBtn">A</button></div>
+</div>
+</div>
+<script>
+(()=>{
+'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const modal=document.getElementById('modal'),card=document.getElementById('card');
+const W=480,H=320,T=32,COLS=15,ROWS=10;
+const palette={grass:'#69b95e',dark:'#378653',water:'#55b9d1',path:'#d8c17e',tree:'#28704a',trunk:'#8b603d',wall:'#b86c53',roof:'#9d4544',cream:'#f4f0d9'};
+const species=[
+{name:'Pipkit',type:'Leaf',color:'#79c66b',hp:25,atk:7,desc:'A curious sprout-tailed friend.'},
+{name:'Cindlet',type:'Flame',color:'#f28a55',hp:23,atk:8,desc:'A lively ember-footed companion.'},
+{name:'Bubblit',type:'Wave',color:'#70c6df',hp:28,atk:6,desc:'A gentle pond-dwelling pal.'},
+{name:'Mossmole',type:'Leaf',color:'#a4ad63',hp:21,atk:6,desc:'A shy burrower found in tall grass.'},
+{name:'Embercub',type:'Flame',color:'#d97948',hp:24,atk:8,desc:'A bold little creature with warm paws.'},
+{name:'Tadplash',type:'Wave',color:'#579fc9',hp:26,atk:7,desc:'A playful swimmer with a bright crest.'},
+{name:'Voltkit',type:'Spark',color:'#e9ca59',hp:22,atk:9,desc:'A speedy creature crackling with energy.'}
+];
+let state={x:7,y:7,dir:'down',team:[],orbs:5,potions:3,badges:0,steps:0,mode:'intro',battle:null,dialog:null,area:'Sunsprout Route'};
+const map=[
+'###############',
+'#....g....g...#',
+'#....g....g...#',
+'#.............#',
+'#..####...##..#',
+'#..#..#...#...#',
+'#..#..#.......#',
+'#..#..####....#',
+'#.............#',
+'###############'
+];
+const townMap=[
+'###############',
+'#.............#',
+'#..####.......#',
+'#..#..#.......#',
+'#..#..#.......#',
+'#..####.......#',
+'#.............#',
+'#.....####....#',
+'#.............#',
+'###############'
+];
+let currentMap=map, mapName='Sunsprout Route';
+const npcs=[{x:6,y:3,name:'Ranger',text:'The tall grass rustles with wild creatures. Weaken one, then use an Orb to befriend it.'},{x:11,y:7,name:'Healer',text:'Your team looks ready for an adventure! I can restore everyone.'}];
+let held=null,moveTimer=0,lastMove=0,toast='Welcome to Wildbound!';
+function rand(n){return Math.floor(Math.random()*n)}
+function show(html){card.innerHTML=html;modal.style.display='flex'}
+function hide(){modal.style.display='none';state.dialog=null}
+function say(title,body,buttons=[['OK',hide]]){show(`<h2>${title}</h2><p>${body}</p><div class="row">${buttons.map(([t,fn])=>`<button class="choice" data-action="${t}">${t}</button>`).join('')}</div>`);card.querySelectorAll('[data-action]').forEach((b,i)=>b.onclick=buttons[i][1]);}
+function updateHud(){document.getElementById('partyHud').textContent=state.team.length?state.team.map(m=>m.name+' '+m.hp+'/'+m.maxHp).join('  •  '):'TEAM —';document.getElementById('itemHud').textContent=`ORB × ${state.orbs}  ·  POTION × ${state.potions}`;document.getElementById('areaLabel').textContent=mapName.toUpperCase()}
+function tile(x,y){return currentMap[y]?.[x]||'#'}
+function blocked(x,y){return tile(x,y)==='#'}
+function drawCreature(x,y,s,color,enemy=false){
+ ctx.save();ctx.translate(x,y);ctx.fillStyle='#203b3b';ctx.globalAlpha=.22;ctx.beginPath();ctx.ellipse(0,12,s*.65,5,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+ ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(0,0,s*.55,s*.52,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(-s*.34,-s*.35,s*.22,0,Math.PI*2);ctx.arc(s*.34,-s*.35,s*.22,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-s*.18,-2,3,0,Math.PI*2);ctx.arc(s*.18,-2,3,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#172b35';ctx.fillRect(-s*.18,-3,2,3);ctx.fillRect(s*.12,-3,2,3);
+ ctx.strokeStyle='#172b35';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,4,4,.2,Math.PI-.2);ctx.stroke();
+ if(!enemy){ctx.fillStyle='#f7e6a5';ctx.fillRect(-3,9,6,4)}
+ ctx.restore();
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+  let c=tile(x,y),px=x*T,py=y*T;
+  ctx.fillStyle=c==='#'?'#27734d':c==='g'?'#61ae5b':'#a6d98b';ctx.fillRect(px,py,T,T);
+  if(c==='#'){ctx.fillStyle='#32834f';ctx.beginPath();ctx.arc(px+15,py+15,15,0,7);ctx.fill();ctx.fillStyle='#8a5d3d';ctx.fillRect(px+13,py+23,5,9)}
+  else if(c==='g'){ctx.strokeStyle='#3b8e52';ctx.lineWidth=2;for(let k=0;k<4;k++){ctx.beginPath();ctx.moveTo(px+6+k*6,py+27);ctx.lineTo(px+4+k*6,py+17-rand(1));ctx.stroke()}}
+  else {ctx.fillStyle='#b9df9a';ctx.fillRect(px+3,py+4,2,2)}
+ }
+ // path clearing / small landmarks
+ ctx.fillStyle='#d8c17e';ctx.fillRect(32*5,32*4,32*3,32);
+ ctx.fillStyle='#b6a067';ctx.fillRect(32*10,32*7,32*3,32);
+ // healer hut
+ ctx.fillStyle='#e8d6a2';ctx.fillRect(330,210,62,48);ctx.fillStyle='#9d4544';ctx.beginPath();ctx.moveTo(322,214);ctx.lineTo(360,184);ctx.lineTo(400,214);ctx.fill();ctx.fillStyle='#694936';ctx.fillRect(352,232,17,26);
+ // NPCs
+ if(mapName==='Sunsprout Route'){npcs.forEach((n,i)=>{ctx.fillStyle=i?'#e7c27b':'#5d87b5';ctx.fillRect(n.x*T+9,n.y*T+10,14,17);ctx.fillStyle='#f1c9a0';ctx.fillRect(n.x*T+10,n.y*T+4,12,10)})}
+ // player
+ let px=state.x*T+16,py=state.y*T+16;ctx.fillStyle='#344e9a';ctx.fillRect(px-7,py-4,14,13);ctx.fillStyle='#f1c49b';ctx.fillRect(px-6,py-13,12,10);ctx.fillStyle='#513d31';ctx.fillRect(px-7,py-15,14,5);ctx.fillStyle='#f0df9b';ctx.fillRect(px-8,py+8,6,5);ctx.fillRect(px+2,py+8,6,5);
+ if(state.mode==='battle'&&state.battle){drawBattle()}
+}
+function drawBattle(){
+ let b=state.battle;ctx.fillStyle='#b8dce0';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#9bc78c';ctx.beginPath();ctx.ellipse(350,110,100,30,0,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(115,225,110,27,0,0,7);ctx.fill();
+ drawCreature(350,90,48,b.wild.color,true);drawCreature(130,210,52,state.team[0]?.color||'#79c66b');
+ ctx.fillStyle='#f5f0d9';ctx.strokeStyle='#283e45';ctx.lineWidth=3;ctx.fillRect(18,18,190,62);ctx.strokeRect(18,18,190,62);
+ ctx.fillStyle='#172b35';ctx.font='bold 16px system-ui';ctx.fillText(b.wild.name,30,42);ctx.font='12px system-ui';ctx.fillText('Lv '+b.wild.level,30,59);
+ ctx.fillStyle='#c9c5ad';ctx.fillRect(30,66,160,7);ctx.fillStyle='#63a96c';ctx.fillRect(30,66,160*b.wild.hp/b.wild.maxHp,7);
+ let m=state.team[0];ctx.fillStyle='#f5f0d9';ctx.fillRect(265,214,198,83);ctx.strokeRect(265,214,198,83);ctx.fillStyle='#172b35';ctx.font='bold 16px system-ui';ctx.fillText(m.name,278,239);ctx.font='12px system-ui';ctx.fillText('Lv '+m.level+'  HP '+m.hp+'/'+m.maxHp,278,258);ctx.fillStyle='#c9c5ad';ctx.fillRect(278,269,170,8);ctx.fillStyle='#63a96c';ctx.fillRect(278,269,170*m.hp/m.maxHp,8);
+}
+function render(){draw();updateHud();requestAnimationFrame(render)}
+function move(dir){
+ if(modal.style.display==='flex'||state.mode==='battle'||state.mode==='intro')return;
+ state.dir=dir;let dx=dir==='left'?-1:dir==='right'?1:0,dy=dir==='up'?-1:dir==='down'?1:0;
+ let nx=state.x+dx,ny=state.y+dy;
+ if(!blocked(nx,ny)){state.x=nx;state.y=ny;state.steps++;
+  if(mapName==='Sunsprout Route'&&tile(nx,ny)==='g'&&Math.random()<.18)startBattle();
+  if(state.steps%90===0)toast='The world is full of surprises.';
+ }
+}
+document.querySelectorAll('[data-dir]').forEach(el=>{
+ const dir=el.dataset.dir;
+ el.addEventListener('pointerdown',e=>{e.preventDefault();held=dir;move(dir);lastMove=performance.now();el.setPointerCapture(e.pointerId)});
+ el.addEventListener('pointerup',()=>held=null);el.addEventListener('pointercancel',()=>held=null);el.addEventListener('lostpointercapture',()=>held=null);
+});
+function loopMove(t){if(held&&t-lastMove>145){move(held);lastMove=t}requestAnimationFrame(loopMove)}requestAnimationFrame(loopMove);
+function interact(){
+ if(modal.style.display==='flex'){hide();return}
+ if(state.mode==='battle'){return}
+ let npc=npcs.find(n=>Math.abs(n.x-state.x)+Math.abs(n.y-state.y)<=1);
+ if(npc){if(npc.name==='Healer'){state.team.forEach(m=>m.hp=m.maxHp);updateHud();say('Rested and ready!','Your whole team has been restored.');}
+ else say('Field Ranger',npc.text);return}
+ if(mapName==='Sunsprout Route'&&state.x===7&&state.y===8){mapName='Pebbleton';currentMap=townMap;state.x=7;state.y=7;toast='Welcome to Pebbleton!';return}
+ if(mapName==='Pebbleton'&&state.x===7&&state.y===7){mapName='Sunsprout Route';currentMap=map;state.x=7;state.y=8;return}
+ if(tile(state.x,state.y)==='g')startBattle();else say('Wildbound','Use the directional pad to explore. Walk through tall grass to meet wild creatures. Talk to people with A.');
+}
+document.getElementById('aBtn').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+document.getElementById('bBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(modal.style.display==='flex')hide();else menu()});
+function menu(){show(`<h2>Adventure menu</h2><p>Team: ${state.team.map(m=>`${m.name} Lv${m.level} — ${m.hp}/${m.maxHp} HP`).join('<br>')||'No companions yet'}</p><p>Items: ${state.orbs} Orbs · ${state.potions} Potions</p><div class="grid"><button class="choice" id="teamBtn">Team details</button><button class="choice" id="saveBtn">Save game</button><button class="choice" id="potBtn">Use potion</button><button class="choice" id="closeBtn">Back</button></div>`);document.getElementById('teamBtn').onclick=()=>say('Your team',state.team.map(m=>`${m.name} · ${m.type} · Lv ${m.level} · HP ${m.hp}/${m.maxHp}`).join('<br>')||'Your team is empty.');document.getElementById('saveBtn').onclick=()=>{localStorage.setItem('wildboundSave',JSON.stringify(state));say('Saved','Your adventure is saved on this device.')};document.getElementById('potBtn').onclick=()=>{if(state.potions&&state.team.length){let m=state.team[0];m.hp=Math.min(m.maxHp,m.hp+18);state.potions--;updateHud();say('Potion used',`${m.name} recovered some energy.`)}else say('No potions','You need a Potion and a companion.')};document.getElementById('closeBtn').onclick=hide}
+function makeMonster(s,level=1){let max=s.hp+rand(5)+level*2;return{name:s.name,type:s.type,color:s.color,level,maxHp:max,hp:max,atk:s.atk+level-1,xp:0}}
+function startBattle(){
+ if(!state.team.length)return;
+ let s=species[3+rand(4)],wild=makeMonster(s,1+rand(2));state.mode='battle';state.battle={wild,log:`A wild ${wild.name} appeared!`};battleUI();
+}
+function battleUI(){
+ let b=state.battle,m=state.team[0];if(!b)return;
+ show(`<h2>Wild ${b.wild.name}!</h2><div class="stats">Your ${m.name} · HP ${m.hp}/${m.maxHp}<div class="bar"><i style="width:${100*m.hp/m.maxHp}%"></i></div>Wild ${b.wild.name} · HP ${b.wild.hp}/${b.wild.maxHp}<div class="bar"><i style="width:${100*b.wild.hp/b.wild.maxHp}%"></i></div></div><div id="log">${b.log}</div><div class="grid"><button class="choice" id="fight">Fight</button><button class="choice" id="orb">Throw Orb (${state.orbs})</button><button class="choice" id="potion">Potion (${state.potions})</button><button class="choice" id="run">Run</button></div>`);
+ document.getElementById('fight').onclick=attack;document.getElementById('orb').onclick=throwOrb;document.getElementById('potion').onclick=battlePotion;document.getElementById('run').onclick=runAway;
+}
+function enemyTurn(msg){
+ let b=state.battle,m=state.team[0];if(!b)return;
+ let dmg=Math.max(2,b.wild.atk+rand(4)-Math.floor(m.level/3));m.hp=Math.max(0,m.hp-dmg);b.log=msg+` ${b.wild.name} responds for ${dmg} damage.`;
+ if(m.hp<=0){let next=state.team.find(x=>x.hp>0);if(next){state.team.splice(state.team.indexOf(next),1);state.team.unshift(next);b.log+=` ${m.name} needs a rest! ${next.name} steps up.`;battleUI()}else{state.team.forEach(x=>x.hp=Math.max(1,Math.floor(x.maxHp/2)));finishBattle(`${m.name} ran out of energy. You retreated to safety and your team recovered.`)}}
+ else battleUI();
+}
+function attack(){let b=state.battle,m=state.team[0];let dmg=Math.max(3,m.atk+rand(5));b.wild.hp=Math.max(0,b.wild.hp-dmg);if(!b.wild.hp){m.xp+=10;b.log=`${m.name} dealt ${dmg}! ${b.wild.name} was defeated. +10 XP.`;m.level++;m.maxHp+=2;m.hp=Math.min(m.maxHp,m.hp+5);finishBattle(b.log)}else enemyTurn(`${m.name} dealt ${dmg} damage.`)}
+function throwOrb(){let b=state.battle;if(!state.orbs){state.battle.log='You are out of Orbs!';battleUI();return}state.orbs--;let chance=.28+.55*(1-b.wild.hp/b.wild.maxHp);if(Math.random()<chance){let caught=b.wild;state.team.push(caught);state.battle.log=`You befriended ${caught.name}!`;finishBattle(state.team.length>1?`${caught.name} joined your team! You now have ${state.team.length} companions.`:`${caught.name} joined your team!`)}else enemyTurn('The Orb shook… but the creature broke free!')}
+function battlePotion(){if(!state.potions){state.battle.log='No Potions left!';battleUI();return}let m=state.team[0];if(m.hp===m.maxHp){state.battle.log='Already at full health!';battleUI();return}state.potions--;m.hp=Math.min(m.maxHp,m.hp+20);enemyTurn(`${m.name} recovered energy.`)}
+function runAway(){finishBattle('You slipped away safely.')}
+function finishBattle(msg){state.mode='world';state.battle=null;updateHud();say('Adventure update',msg)}
+function intro(){show(`<h2>Welcome, adventurer!</h2><p>In the quiet land of Wildbound, curious creatures live in forests, fields and streams. Choose a first companion, then explore the route and make new friends.</p><p><b>Choose your companion:</b></p><div class="grid">${species.slice(0,3).map((s,i)=>`<button class="choice" data-pick="${i}">${s.name}<small>${s.type} · ${s.desc}</small></button>`).join('')}</div>`);card.querySelectorAll('[data-pick]').forEach(btn=>btn.onclick=()=>{let s=species[+btn.dataset.pick];state.team=[makeMonster(s)];state.mode='world';hide();say('A new friendship!',`${s.name} is excited to travel with you. Walk into the tall grass to discover more creatures.`)})}
+function load(){try{let s=JSON.parse(localStorage.getItem('wildboundSave'));if(s&&s.team?.length){state={...state,...s,mode:'world',battle:null};mapName=state.area||'Sunsprout Route';currentMap=mapName==='Pebbleton'?townMap:map;return true}}catch(e){}return false}
+document.getElementById('screen').addEventListener('contextmenu',e=>e.preventDefault());
+if(!load())intro();render();
+})();
+</script>
+</body>
+</html>
